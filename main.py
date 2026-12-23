@@ -21,8 +21,14 @@ def check_tiers(tokens):
     return results
 
 
+def load_text(path):
+    with open(path, "r", encoding="utf-8") as file:
+        return file.read()
+
+
 def main():
-    text = input("Paste some text: ")
+    path = input("Document to check: ")
+    text = load_text(path)
     tokens = estimate_tokens(text)
     cost = estimate_cost(tokens)
 
