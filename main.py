@@ -1,3 +1,5 @@
+import requests
+
 CONTEXT_TIERS = {
     "Small (8K)": 8_000,
     "Standard (128K)": 128_000,
@@ -21,21 +23,29 @@ def check_tiers(tokens):
     return results
 
 
-def load_text(path):
-    with open(path, "r", encoding="utf-8") as file:
+def load_text(source):
+    if source.startswith("http"):
+        response = requests.get(source, timeout=10)
+        response.raise_for_status()
+        return response.text
+    with open(source, "r", encoding="utf-8") as file:
         return file.read()
 
 
 def main():
-    path = input("Document to check: ")
+    source = input("File or web address to check: ")
 
     try:
-        text = load_text(path)
+        text = load_text(source)
     except FileNotFoundError:
-        print(f"Could not find {path}. Check the name and try again.")
+        print(f"Could not find {source}. Check the name and try again.")
         return
     except UnicodeDecodeError:
-        print(f"{path} doesn't look like a plain text file.")
+        print(f"{source} doesn't look like a plain text file.")
+        return
+    except requests.exceptions.RequestException as error:
+        print(f"Could not download {source}")
+        print(f"Reason: {error}")
         return
 
     tokens = estimate_tokens(text)
