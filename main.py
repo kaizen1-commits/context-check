@@ -28,7 +28,16 @@ def load_text(path):
 
 def main():
     path = input("Document to check: ")
-    text = load_text(path)
+
+    try:
+        text = load_text(path)
+    except FileNotFoundError:
+        print(f"Could not find {path}. Check the name and try again.")
+        return
+    except UnicodeDecodeError:
+        print(f"{path} doesn't look like a plain text file.")
+        return
+
     tokens = estimate_tokens(text)
     cost = estimate_cost(tokens)
 
