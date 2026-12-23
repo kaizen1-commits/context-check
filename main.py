@@ -1,12 +1,21 @@
 import json
+import os
 
 import requests
+from dotenv import load_dotenv
+from openai import OpenAI
 
 CONTEXT_TIERS = {
     "Small (8K)": 8_000,
     "Standard (128K)": 128_000,
     "Large (200K)": 200_000,
     "Extra-large (1M)": 1_000_000,
+}
+
+# Dollars per million tokens: (input, output)
+PRICES = {
+    "gemini-4-hydrogen": (1.50, 7.50),
+    "gemini-3.5-flash-lite": (0.30, 2.50),
 }
 
 
@@ -51,6 +60,23 @@ def save_report(report):
         json.dump(report, file, indent=2)
 
 
+def summarise(client, model, text):
+    prompt = (
+        "Summarise this document in 5 short bullet points.\n\n"
+        f"<document>\n{text}\n</document>"
+    )
+    response = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    return response.choices[0].message.content, response.usage
+
+
+def cost_of(model, usage):
+    price_in, price_out = PRICES.get(model, (0.0, 0.0))
+    return (usage.prompt_tokens * price_in + usage.completion_tokens * price_out) / 1_000_000
+
+
 def main():
     source = input("File or web address to check: ")
 
@@ -82,6 +108,21 @@ def main():
 
     save_report(report)
     print("Saved report.json")
+
+    load_dotenv()
+    client = OpenAI(
+        api_key=os.environ["LLM_API_KEY"],
+        base_url=os.environ["LLM_BASE_URL"],
+    )
+    model = os.environ["LLM_MODEL"]
+
+    print("\nAsking the AI for a summary...")
+    summary, usage = summarise(client, model, text)
+
+    print(f"\nSummary from {model}:")
+    print(summary)
+    print(f"\nReal tokens: {usage.prompt_tokens:,} in, {usage.completion_tokens:,} out")
+    print(f"Real cost: ${cost_of(model, usage):.4f}")
 
 
 main()
