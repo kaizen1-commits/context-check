@@ -1,3 +1,5 @@
+import json
+
 import requests
 
 CONTEXT_TIERS = {
@@ -32,6 +34,23 @@ def load_text(source):
         return file.read()
 
 
+def build_report(source, text):
+    tokens = estimate_tokens(text)
+    return {
+        "source": source,
+        "characters": len(text),
+        "words": len(text.split()),
+        "estimated_tokens": tokens,
+        "estimated_cost_usd": round(estimate_cost(tokens), 6),
+        "fits": check_tiers(tokens),
+    }
+
+
+def save_report(report):
+    with open("report.json", "w", encoding="utf-8") as file:
+        json.dump(report, file, indent=2)
+
+
 def main():
     source = input("File or web address to check: ")
 
@@ -48,19 +67,21 @@ def main():
         print(f"Reason: {error}")
         return
 
-    tokens = estimate_tokens(text)
-    cost = estimate_cost(tokens)
+    report = build_report(source, text)
 
-    print(f"Characters: {len(text)}")
-    print(f"Words: {len(text.split())}")
-    print(f"Estimated tokens: {tokens}")
-    print(f"Estimated cost: ${cost:.6f}")
+    print(f"Characters: {report['characters']:,}")
+    print(f"Words: {report['words']:,}")
+    print(f"Estimated tokens: {report['estimated_tokens']:,}")
+    print(f"Estimated cost: ${report['estimated_cost_usd']:.6f}")
 
-    for name, fits in check_tiers(tokens).items():
+    for name, fits in report["fits"].items():
         if fits:
             print(f"{name}: fits")
         else:
             print(f"{name}: TOO BIG")
+
+    save_report(report)
+    print("Saved report.json")
 
 
 main()
